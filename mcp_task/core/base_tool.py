@@ -44,12 +44,21 @@ class BaseTool(ABC):
 		"""
 		return {"name": self.name, "description": self.description, "inputSchema": self.inputSchema}
 
-	def validate_permissions(self, user: str | None = None) -> dict[str, Any]:
+	def validate_permissions(
+		self,
+		user: str | None = None,
+		doctype: str | None = None,
+		operation: str | None = None,
+		doc_data: dict | None = None,
+	) -> dict[str, Any]:
 		"""
 		Validate if the current user has permission to use this tool.
 
 		Args:
 		    user: Username to check permissions for (defaults to current user)
+		    doctype: DocType being accessed (if applicable)
+		    operation: Operation being performed (read/create/update/delete)
+		    doc_data: Document data for advanced permission checks
 
 		Returns:
 		    Dictionary with success status and error message if applicable
@@ -60,12 +69,45 @@ class BaseTool(ABC):
 		if user == "Guest":
 			return {"success": False, "error": "Authentication required. Please log in to use this tool."}
 
+		# Basic Frappe permission check
 		if self.requires_permission:
 			if not frappe.has_permission(self.requires_permission):
 				return {
 					"success": False,
 					"error": f"Insufficient permissions. Required permission: {self.requires_permission}",
 				}
+
+		# Advanced MCP permission check
+		try:
+			from mcp_task.mcp_task.doctype.mcp_permission_configuration.mcp_permission_configuration import (
+				check_mcp_permissions,
+			)
+
+			mcp_result = check_mcp_permissions(
+				user=user, tool_name=self.name, doctype_name=doctype, operation=operation, doc_data=doc_data
+			)
+
+			if not mcp_result.get("allowed", True):
+				return {
+					"success": False,
+					"error": mcp_result.get("message", "Access denied by MCP permission configuration"),
+					"mcp_restrictions": True,
+				}
+
+			# Store any field restrictions for later use
+			if mcp_result.get("filtered_data"):
+				return {
+					"success": True,
+					"filtered_data": mcp_result["filtered_data"],
+					"field_restrictions_applied": True,
+				}
+
+		except ImportError:
+			# MCP Permission Configuration not available, skip advanced checks
+			pass
+		except Exception as e:
+			frappe.log_error(f"Error checking MCP permissions: {e}", "MCP Permission Check")
+			# Continue with basic permissions if MCP check fails
 
 		return {"success": True}
 

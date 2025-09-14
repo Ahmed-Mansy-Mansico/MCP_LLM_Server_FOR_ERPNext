@@ -1,0 +1,138 @@
+{
+  "configuration_name": "Sales Team Territory-Based Access", 
+  "description": "Provides sales team comprehensive access to customer and sales data with territory-based restrictions",
+  
+  "permission_config": {
+    "title": "Sales Team Territory Access",
+    "enabled": true,
+    "doctype_name": "",
+    "tool_names": "get_document, list_documents, search_documents, create_document, update_document",
+    "user_roles": "Sales User, Sales Manager",
+    
+    "field_restrictions": {
+      "allowed_fields": [
+        "customer_name",
+        "customer_type",
+        "customer_group", 
+        "territory",
+        "market_segment",
+        "industry",
+        "website",
+        "customer_primary_contact",
+        "customer_primary_address",
+        "mobile_no",
+        "email_id",
+        "lead_name",
+        "opportunity_amount",
+        "sales_stage",
+        "probability",
+        "expected_closing",
+        "contact_by",
+        "contact_date",
+        "to_discuss"
+      ],
+      "blocked_fields": [
+        "credit_limit",
+        "credit_days",
+        "payment_terms",
+        "outstanding_amount",
+        "loyalty_points",
+        "base_grand_total",
+        "grand_total"
+      ]
+    },
+    
+    "operation_restrictions": {
+      "allowed_operations": ["read", "list", "search", "create", "update"],
+      "conditions": {
+        "territory_based": true,
+        "manager_override": true
+      }
+    },
+    
+    "condition_script": "# Territory-based access control for sales team\n\nuser_roles = frappe.get_roles(user)\nsales_doctypes = ['Customer', 'Lead', 'Opportunity', 'Quotation', 'Sales Order']\n\n# Sales Managers have access to all territories\nif 'Sales Manager' in user_roles:\n    result = True\nelif 'Sales User' in user_roles and doctype in sales_doctypes:\n    # Get user's assigned territories\n    user_territories = frappe.db.sql_list(\"\"\"\n        SELECT territory \n        FROM `tabSales Person Territory` spt\n        INNER JOIN `tabSales Person` sp ON sp.name = spt.parent\n        WHERE sp.user_id = %s\n    \"\"\", (user,))\n    \n    if not user_territories:\n        # If no territories assigned, allow access to unassigned records\n        result = not doc or not doc.get('territory')\n    else:\n        # Allow access if document territory matches user's territories\n        doc_territory = doc.get('territory') if doc else None\n        result = not doc_territory or doc_territory in user_territories\nelse:\n    result = True\n\n# Additional check for high-value opportunities\nif doc and doctype == 'Opportunity':\n    opportunity_amount = doc.get('opportunity_amount', 0)\n    if opportunity_amount > 500000:  # High value threshold\n        # Require Sales Manager approval for high-value opportunities\n        result = result and ('Sales Manager' in user_roles or 'System Manager' in user_roles)",
+    
+    "description": "Enables sales team to effectively manage customer relationships while maintaining territory-based data segregation and protecting financial information."
+  },
+  
+  "applicable_doctypes": [
+    "Customer",
+    "Lead", 
+    "Opportunity",
+    "Quotation",
+    "Sales Order",
+    "Contact",
+    "Address",
+    "Customer Group",
+    "Territory"
+  ],
+  
+  "test_scenarios": [
+    {
+      "scenario": "Sales User Territory Access",
+      "user_role": "Sales User",
+      "user_territory": "Mumbai",
+      "doctype": "Customer",
+      "document_territory": "Mumbai",
+      "expected_behavior": {
+        "can_access_document": true,
+        "can_see_customer_details": true,
+        "can_see_credit_limit": false,
+        "can_update_customer": true
+      }
+    },
+    {
+      "scenario": "Sales User Cross-Territory Block",
+      "user_role": "Sales User", 
+      "user_territory": "Delhi",
+      "doctype": "Customer",
+      "document_territory": "Mumbai",
+      "expected_behavior": {
+        "can_access_document": false,
+        "error_message": "Access denied: Document outside assigned territory"
+      }
+    },
+    {
+      "scenario": "Sales Manager Full Access",
+      "user_role": "Sales Manager",
+      "doctype": "Opportunity",
+      "expected_behavior": {
+        "can_access_all_territories": true,
+        "can_see_opportunity_amount": true,
+        "can_access_high_value_deals": true
+      }
+    },
+    {
+      "scenario": "High Value Deal Restriction",
+      "user_role": "Sales User",
+      "doctype": "Opportunity", 
+      "opportunity_amount": 750000,
+      "expected_behavior": {
+        "can_access_document": false,
+        "requires_manager_access": true
+      }
+    }
+  ],
+  
+  "territory_mapping_setup": {
+    "description": "Requires Sales Person records with Territory assignments",
+    "required_fields": [
+      "Sales Person.user_id",
+      "Sales Person Territory.territory"
+    ],
+    "setup_instructions": [
+      "Create Sales Person records for each sales team member",
+      "Link Sales Person to User ID",
+      "Assign territories in Sales Person Territory child table",
+      "Ensure Customer/Lead records have Territory field populated"
+    ]
+  },
+  
+  "implementation_notes": [
+    "Requires proper Sales Person and Territory setup in ERPNext",
+    "Territory assignment controls document visibility for Sales Users",
+    "Sales Managers retain full cross-territory access",
+    "High-value deal threshold provides additional security layer",
+    "Financial fields are hidden but operational data remains accessible"
+  ]
+}

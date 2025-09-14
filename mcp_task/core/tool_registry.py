@@ -49,7 +49,11 @@ class ToolRegistry:
 			# Check permissions for current user
 			perm_result = tool.validate_permissions()
 			if perm_result.get("success", False):
-				tools.append(tool.get_info())
+				tool_info = tool.get_info()
+				# Add permission info if restrictions were applied
+				if perm_result.get("field_restrictions_applied"):
+					tool_info["field_restrictions_applied"] = True
+				tools.append(tool_info)
 		return tools
 
 	def execute_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -88,6 +92,7 @@ class ToolRegistry:
 		try:
 			# Import and register tools
 			from mcp_task.tools.create_document import CreateDocumentTool
+			from mcp_task.tools.delete_document import DeleteDocumentTool
 			from mcp_task.tools.get_document import GetDocumentTool
 			from mcp_task.tools.list_documents import ListDocumentsTool
 			from mcp_task.tools.search_documents import SearchDocumentsTool
@@ -95,6 +100,7 @@ class ToolRegistry:
 
 			# Register tools
 			self.register_tool(CreateDocumentTool())
+			self.register_tool(DeleteDocumentTool())
 			self.register_tool(GetDocumentTool())
 			self.register_tool(ListDocumentsTool())
 			self.register_tool(SearchDocumentsTool())

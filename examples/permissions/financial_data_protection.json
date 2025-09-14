@@ -1,0 +1,123 @@
+{
+  "configuration_name": "Financial Data Protection",
+  "description": "Comprehensive protection for financial documents and monetary data with role-based access",
+  
+  "permission_config": {
+    "title": "Financial Data Protection",
+    "enabled": true,
+    "doctype_name": "",
+    "tool_names": "",
+    "user_roles": "Employee, Sales User, Purchase User, Stock User",
+    
+    "field_restrictions": {
+      "blocked_fields": [
+        "grand_total",
+        "base_grand_total", 
+        "net_total",
+        "base_net_total",
+        "total_taxes_and_charges",
+        "base_total_taxes_and_charges",
+        "outstanding_amount",
+        "advance_paid",
+        "credit_limit",
+        "payment_terms_template",
+        "payment_schedule",
+        "rate",
+        "amount", 
+        "base_rate",
+        "base_amount",
+        "price_list_rate",
+        "valuation_rate",
+        "incoming_rate",
+        "cost_center",
+        "expense_account",
+        "income_account",
+        "bank_account",
+        "bank_account_no",
+        "paid_amount",
+        "received_amount",
+        "allocated_amount",
+        "unallocated_amount"
+      ]
+    },
+    
+    "operation_restrictions": {
+      "conditions": {
+        "financial_doctypes": [
+          "Sales Invoice",
+          "Purchase Invoice", 
+          "Payment Entry",
+          "Journal Entry",
+          "Expense Claim",
+          "Asset",
+          "Budget"
+        ],
+        "require_accounts_role": true
+      }
+    },
+    
+    "condition_script": "# Restrict access to financial documents based on DocType and user roles\n\nfinancial_doctypes = [\n    'Sales Invoice', 'Purchase Invoice', 'Payment Entry',\n    'Journal Entry', 'Expense Claim', 'Asset', 'Budget',\n    'Bank Account', 'Bank Transaction', 'Bank Statement'\n]\n\nuser_roles = frappe.get_roles(user)\naccounts_roles = ['Accounts Manager', 'Accounts User', 'Auditor']\n\n# Check if accessing financial document\nif doctype in financial_doctypes:\n    # Only accounts team can access financial documents\n    result = any(role in user_roles for role in accounts_roles)\nelse:\n    # For non-financial documents, allow but with field restrictions\n    result = True\n\n# Additional check for high-value documents\nif doc and doctype in ['Sales Invoice', 'Purchase Invoice']:\n    doc_total = doc.get('grand_total', 0)\n    if doc_total > 100000:  # High value threshold\n        # Require manager approval for high-value documents\n        result = 'Accounts Manager' in user_roles or 'System Manager' in user_roles",
+    
+    "description": "Protects financial data from unauthorized access while allowing business operations to continue. Implements multi-layered security for monetary information."
+  },
+  
+  "high_security_doctypes": [
+    "Payment Entry",
+    "Journal Entry", 
+    "Bank Account",
+    "Bank Transaction",
+    "Salary Structure",
+    "Salary Slip",
+    "Budget",
+    "Cost Center"
+  ],
+  
+  "test_scenarios": [
+    {
+      "scenario": "Sales User Document Access",
+      "user_role": "Sales User",
+      "doctype": "Sales Order",
+      "expected_behavior": {
+        "can_read_document": true,
+        "can_see_grand_total": false,
+        "can_see_customer_name": true,
+        "can_see_items": true,
+        "can_see_rates": false
+      }
+    },
+    {
+      "scenario": "Non-Accounts User Financial Document",
+      "user_role": "Sales User",
+      "doctype": "Sales Invoice", 
+      "expected_behavior": {
+        "can_access_document": false,
+        "error_message": "Access denied: Financial document requires Accounts role"
+      }
+    },
+    {
+      "scenario": "Accounts User Full Access",
+      "user_role": "Accounts User",
+      "doctype": "Payment Entry",
+      "expected_behavior": {
+        "can_access_document": true,
+        "can_see_all_fields": true,
+        "can_perform_operations": true
+      }
+    }
+  ],
+  
+  "bypass_roles": [
+    "System Manager",
+    "Administrator", 
+    "Accounts Manager",
+    "Auditor"
+  ],
+  
+  "implementation_notes": [
+    "Two-tier protection: DocType-level access control plus field-level filtering",
+    "High-value document threshold requires manager-level access", 
+    "Comprehensive list of financial fields blocked from general access",
+    "Accounts team maintains full access for business operations",
+    "Audit trail captures all access attempts for compliance"
+  ]
+}

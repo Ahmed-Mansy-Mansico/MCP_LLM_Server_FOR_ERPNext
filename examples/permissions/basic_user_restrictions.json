@@ -1,0 +1,69 @@
+{
+  "configuration_name": "Basic User Restrictions",
+  "description": "Restricts standard users to read-only operations and hides sensitive financial information",
+  
+  "permission_config": {
+    "title": "Basic User Read-Only Access",
+    "enabled": true,
+    "doctype_name": "",
+    "tool_names": "",
+    "user_roles": "Employee, Desk User, Sales User",
+    
+    "field_restrictions": {
+      "blocked_fields": [
+        "salary",
+        "ctc", 
+        "credit_limit",
+        "outstanding_amount",
+        "payment_terms",
+        "bank_account",
+        "iban",
+        "swift_number",
+        "pan_number",
+        "tax_id",
+        "base_amount",
+        "base_grand_total",
+        "base_net_amount"
+      ]
+    },
+    
+    "operation_restrictions": {
+      "allowed_operations": ["read", "list", "search"],
+      "blocked_operations": ["create", "update", "delete"]
+    },
+    
+    "condition_script": "# Basic users can only access documents during business hours\nimport datetime\ncurrent_hour = datetime.datetime.now().hour\nif 9 <= current_hour <= 17:\n    result = True\nelse:\n    result = False",
+    
+    "description": "Provides read-only access to business data while protecting sensitive financial information. Includes business hours restriction for security."
+  },
+  
+  "test_scenarios": [
+    {
+      "scenario": "Standard Employee Access",
+      "user_role": "Employee",
+      "expected_behavior": {
+        "can_read_customer": true,
+        "can_create_customer": false,
+        "can_see_credit_limit": false,
+        "can_access_after_hours": false
+      }
+    },
+    {
+      "scenario": "Sales User Access", 
+      "user_role": "Sales User",
+      "expected_behavior": {
+        "can_read_sales_order": true,
+        "can_update_sales_order": false,
+        "can_see_base_amount": false,
+        "can_search_customers": true
+      }
+    }
+  ],
+  
+  "implementation_notes": [
+    "This configuration applies to multiple user roles commonly used for standard business operations",
+    "Financial fields are comprehensively blocked to prevent sensitive data exposure",
+    "Business hours restriction adds an extra layer of security",
+    "Can be used as a baseline configuration for most organizations"
+  ]
+}

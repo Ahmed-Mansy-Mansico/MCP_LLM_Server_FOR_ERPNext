@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:MCP-PERM-{#####}",
+ "creation": "2025-01-14 12:00:00.000000",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "enabled",
+  "section_break_3",
+  "doctype_name",
+  "tool_names",
+  "user_roles",
+  "section_break_8",
+  "field_restrictions",
+  "column_break_10",
+  "operation_restrictions",
+  "section_break_12",
+  "condition_script",
+  "section_break_14",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Permission Title",
+   "reqd": 1,
+   "description": "A descriptive name for this permission configuration"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "section_break_3",
+   "fieldtype": "Section Break",
+   "label": "Scope Configuration"
+  },
+  {
+   "fieldname": "doctype_name",
+   "fieldtype": "Link",
+   "label": "DocType",
+   "options": "DocType",
+   "description": "Leave blank to apply to all DocTypes"
+  },
+  {
+   "fieldname": "tool_names",
+   "fieldtype": "Small Text",
+   "label": "Tool Names",
+   "description": "Comma-separated list of tool names to restrict (e.g., create_document,update_document). Leave blank for all tools."
+  },
+  {
+   "fieldname": "user_roles",
+   "fieldtype": "Small Text",
+   "label": "User Roles",
+   "description": "Comma-separated list of roles this permission applies to (e.g., Sales User,Purchase User). Leave blank for all users."
+  },
+  {
+   "fieldname": "section_break_8",
+   "fieldtype": "Section Break",
+   "label": "Field & Operation Restrictions"
+  },
+  {
+   "fieldname": "field_restrictions",
+   "fieldtype": "Code",
+   "label": "Field Restrictions",
+   "options": "JSON",
+   "description": "JSON object defining field access rules. Format: {\"allowed_fields\": [\"field1\", \"field2\"], \"blocked_fields\": [\"sensitive_field\"]}"
+  },
+  {
+   "fieldname": "column_break_10",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "operation_restrictions",
+   "fieldtype": "Code",
+   "label": "Operation Restrictions", 
+   "options": "JSON",
+   "description": "JSON object defining operation rules. Format: {\"allowed_operations\": [\"read\", \"create\"], \"conditions\": {...}}"
+  },
+  {
+   "fieldname": "section_break_12",
+   "fieldtype": "Section Break",
+   "label": "Advanced Conditions"
+  },
+  {
+   "fieldname": "condition_script",
+   "fieldtype": "Code",
+   "label": "Condition Script",
+   "options": "Python",
+   "description": "Python script that returns True/False for conditional access. Available variables: doc, user, frappe"
+  },
+  {
+   "fieldname": "section_break_14",
+   "fieldtype": "Section Break",
+   "label": "Documentation"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text",
+   "label": "Description",
+   "description": "Description of what this permission configuration does"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-01-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Mcp Task",
+ "name": "MCP Permission Configuration",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "report": 1,
+   "role": "MCP Admin",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "title_field": "title"
+}

@@ -1,0 +1,95 @@
+{
+  "configuration_name": "HR Department Employee Access",
+  "description": "Allows HR users comprehensive access to employee data with departmental restrictions for non-managers",
+  
+  "permission_config": {
+    "title": "HR Department Employee Access",
+    "enabled": true,
+    "doctype_name": "Employee",
+    "tool_names": "get_document, list_documents, search_documents, update_document",
+    "user_roles": "HR User, HR Manager",
+    
+    "field_restrictions": {
+      "allowed_fields": [
+        "employee_name",
+        "first_name",
+        "last_name", 
+        "employee_number",
+        "department",
+        "designation",
+        "reports_to",
+        "branch",
+        "company",
+        "status",
+        "date_of_joining",
+        "date_of_birth",
+        "gender",
+        "blood_group",
+        "marital_status",
+        "phone",
+        "personal_email",
+        "current_address",
+        "permanent_address",
+        "emergency_phone_number",
+        "relation",
+        "emergency_contact_name"
+      ]
+    },
+    
+    "operation_restrictions": {
+      "allowed_operations": ["read", "list", "search", "update"],
+      "blocked_operations": ["delete"]
+    },
+    
+    "condition_script": "# HR Managers can access all employee records\n# HR Users can only access employees in their department\n\nuser_roles = frappe.get_roles(user)\n\nif 'HR Manager' in user_roles:\n    result = True\nelif 'HR User' in user_roles:\n    # Get the HR User's department\n    hr_user_dept = frappe.db.get_value('Employee', {'user_id': user}, 'department')\n    \n    if doc and hr_user_dept:\n        # Allow access if employee is in same department\n        result = doc.get('department') == hr_user_dept\n    else:\n        result = True  # Allow if no specific department restriction\nelse:\n    result = False",
+    
+    "description": "Enables HR department to manage employee information with role-based access controls. HR Managers have full access while HR Users are restricted to their department."
+  },
+  
+  "test_scenarios": [
+    {
+      "scenario": "HR Manager Full Access",
+      "user_role": "HR Manager", 
+      "expected_behavior": {
+        "can_access_all_employees": true,
+        "can_see_salary_fields": false,
+        "can_update_employee_info": true,
+        "can_delete_employee": false
+      }
+    },
+    {
+      "scenario": "HR User Departmental Access",
+      "user_role": "HR User",
+      "expected_behavior": {
+        "can_access_own_department": true,
+        "can_access_other_departments": false,
+        "can_update_employee_info": true,
+        "can_see_personal_details": true
+      }
+    }
+  ],
+  
+  "sensitive_fields_excluded": [
+    "salary",
+    "ctc", 
+    "salary_mode",
+    "payroll_cost_center",
+    "bank_name",
+    "bank_ac_no",
+    "iban",
+    "salary_currency",
+    "passport_number",
+    "passport_issued_on",
+    "passport_issued_at",
+    "passport_expiry",
+    "visa_no",
+    "work_permit_number"
+  ],
+  
+  "implementation_notes": [
+    "Salary and banking information is excluded for privacy and security",
+    "Condition script ensures departmental data segregation for HR Users",
+    "Personal contact and address information is accessible for HR operations",
+    "Update operations allowed but delete operations blocked for data integrity"
+  ]
+}
