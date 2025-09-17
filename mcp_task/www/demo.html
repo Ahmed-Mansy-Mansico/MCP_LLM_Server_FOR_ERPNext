@@ -61,24 +61,66 @@
 
     <!-- Include MCP Task JavaScript -->
     <script>
-        // Simulate frappe environment for demo
-        window.frappe = {
-            call: function(options) {
-                console.log('Frappe call:', options);
-                // Simulate API response
-                setTimeout(function() {
-                    if (options.callback) {
-                        options.callback({
-                            message: {
-                                success: true,
-                                conversation_id: 'demo-conv-1',
-                                response: 'Hello! This is a demo response. In a real implementation, this would be processed by an LLM and could trigger ERPNext operations. You said: "' + options.args.message + '"'
-                            }
-                        });
-                    }
-                }, 1000);
+        // Initialize frappe environment if not already available
+        if (typeof window.frappe === 'undefined') {
+            window.frappe = {
+                call: function(options) {
+                    console.log('Frappe call:', options);
+                    
+                    // Make actual API call to ERPNext
+                    fetch('/api/method/' + options.method, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Frappe-CSRF-Token': frappe.csrf_token || ''
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify(options.args || {})
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (options.callback) {
+                            options.callback(data);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('API Error:', error);
+                        if (options.error) {
+                            options.error(error);
+                        } else if (options.callback) {
+                            options.callback({
+                                message: {
+                                    success: false,
+                                    error: 'Connection error: ' + error.message
+                                }
+                            });
+                        }
+                    });
+                },
+                csrf_token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            };
+        }
+    </script>
+    
+    <!-- Add CSRF token meta tag -->
+    <script>
+        // Get CSRF token from ERPNext
+        fetch('/api/method/frappe.sessions.get_csrf_token', {
+            method: 'POST',
+            credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.message) {
+                frappe.csrf_token = data.message;
+                // Add meta tag for future reference
+                const meta = document.createElement('meta');
+                meta.name = 'csrf-token';
+                meta.content = data.message;
+                document.head.appendChild(meta);
             }
-        };
+        })
+        .catch(error => console.log('CSRF token fetch failed:', error));
     </script>
     
     <!-- MCP Task Chat Interface -->
@@ -126,14 +168,31 @@
                     </div>
                     <div class="mcp-chat-messages" id="mcp-chat-messages">
                         <div class="mcp-welcome-message">
-                            <p>Hi! I'm your AI assistant. I can help you with:</p>
-                            <ul>
-                                <li>Creating and managing documents</li>
-                                <li>Searching for information</li>
-                                <li>Running reports</li>
-                                <li>General ERPNext operations</li>
-                            </ul>
-                            <p>How can I help you today?</p>
+                            <h6>🤖 Welcome to MCP Task AI Assistant!</h6>
+                            <p>I can help you with ERPNext operations using MCP (Model Context Protocol) tools:</p>
+                            
+                            <div class="example-commands">
+                                <strong>📝 Try these example commands:</strong>
+                                <div class="command-examples">
+                                    <button class="btn btn-sm btn-outline-primary example-cmd" data-cmd="Create a customer named Demo Corp">Create Customer</button>
+                                    <button class="btn btn-sm btn-outline-primary example-cmd" data-cmd="List all users">List Users</button>
+                                    <button class="btn btn-sm btn-outline-primary example-cmd" data-cmd="Create a todo task: Test MCP integration">Create ToDo</button>
+                                    <button class="btn btn-sm btn-outline-primary example-cmd" data-cmd="Show me available tools">Available Tools</button>
+                                </div>
+                            </div>
+                            
+                            <div class="capabilities">
+                                <strong>🛠️ My capabilities:</strong>
+                                <ul>
+                                    <li><strong>Create</strong> - New customers, items, sales orders, todos</li>
+                                    <li><strong>Read</strong> - Get document details and information</li>
+                                    <li><strong>Update</strong> - Modify existing documents</li>
+                                    <li><strong>List</strong> - Search and filter documents</li>
+                                    <li><strong>Delete</strong> - Remove documents (with safety checks)</li>
+                                </ul>
+                            </div>
+                            
+                            <p><strong>How can I help you today?</strong></p>
                         </div>
                     </div>
                     <div class="mcp-chat-input">
@@ -238,14 +297,62 @@
                     
                     .mcp-welcome-message {
                         background: #e7f3ff;
-                        padding: 12px;
+                        padding: 16px;
                         border-radius: 8px;
                         border-left: 4px solid #007bff;
+                    }
+                    
+                    .mcp-welcome-message h6 {
+                        margin: 0 0 12px 0;
+                        color: #0056b3;
+                        font-weight: 600;
                     }
                     
                     .mcp-welcome-message ul {
                         margin: 8px 0;
                         padding-left: 20px;
+                    }
+                    
+                    .example-commands {
+                        margin: 12px 0;
+                        padding: 8px;
+                        background: rgba(255,255,255, 0.5);
+                        border-radius: 6px;
+                    }
+                    
+                    .command-examples {
+                        margin-top: 8px;
+                        display: flex;
+                        flex-wrap: wrap;
+                        gap: 6px;
+                    }
+                    
+                    .example-cmd {
+                        font-size: 0.8em;
+                        padding: 4px 8px;
+                        cursor: pointer;
+                    }
+                    
+                    .example-cmd:hover {
+                        background-color: #007bff;
+                        color: white;
+                    }
+                    
+                    .capabilities {
+                        margin: 12px 0;
+                        padding: 8px;
+                        background: rgba(255,255,255, 0.3);
+                        border-radius: 6px;
+                    }
+                    
+                    .capabilities ul {
+                        margin: 6px 0;
+                        padding-left: 16px;
+                    }
+                    
+                    .capabilities li {
+                        margin: 4px 0;
+                        font-size: 0.9em;
                     }
                     
                     .mcp-loading {
@@ -264,6 +371,44 @@
                         40% { color: #666; text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
                         60% { text-shadow: .25em 0 0 #666, .5em 0 0 rgba(0,0,0,0); }
                         80%, 100% { text-shadow: .25em 0 0 #666, .5em 0 0 #666; }
+                    }
+                    
+                    .tool-usage-indicator {
+                        background: #e8f5e8;
+                        color: #2e7d32;
+                        padding: 6px 10px;
+                        border-radius: 12px;
+                        font-size: 0.8em;
+                        margin: 8px 0;
+                        border: 1px solid #c8e6c9;
+                    }
+                    
+                    .mcp-message-content code {
+                        background: #f5f5f5;
+                        padding: 2px 4px;
+                        border-radius: 3px;
+                        font-family: 'Courier New', monospace;
+                        font-size: 0.9em;
+                    }
+                    
+                    .mcp-message-content strong {
+                        font-weight: 600;
+                    }
+                    
+                    .mcp-message-content em {
+                        font-style: italic;
+                    }
+                    
+                    .mcp-error-message {
+                        color: #d32f2f;
+                        background: #ffebee;
+                        border: 1px solid #ffcdd2;
+                    }
+                    
+                    .mcp-success-message {
+                        color: #2e7d32;
+                        background: #e8f5e8;
+                        border: 1px solid #c8e6c9;
                     }
                     
                     @media (max-width: 768px) {
@@ -306,6 +451,13 @@
             
             // Send message on button click
             $(document).on('click', '#mcp-chat-send', function() {
+                sendChatMessage();
+            });
+            
+            // Handle example command buttons
+            $(document).on('click', '.example-cmd', function() {
+                const command = $(this).data('cmd');
+                $('#mcp-chat-input').val(command);
                 sendChatMessage();
             });
         }
@@ -360,17 +512,58 @@
                         // Update conversation ID
                         window.mcpChat.currentConversationId = result.conversation_id;
                         
-                        // Add assistant response
-                        addMessageToChat('assistant', result.response);
+                        // Add assistant response with formatting
+                        addMessageToChat('assistant', formatAssistantResponse(result.response));
+                        
+                        // Check if response indicates tool usage
+                        if (result.tools_used) {
+                            addToolUsageIndicator(result.tools_used);
+                        }
                     } else {
-                        addMessageToChat('system', 'Sorry, I encountered an error processing your message. Please try again.');
+                        const errorMsg = response.message?.error || 'Unknown error occurred';
+                        addMessageToChat('system', `❌ Error: ${errorMsg}`);
                     }
                 },
-                error: function() {
+                error: function(xhr, status, error) {
                     hideLoadingMessage();
-                    addMessageToChat('system', 'Connection error. Please check your internet connection and try again.');
+                    console.error('Chat API Error:', error, xhr);
+                    
+                    let errorMessage = 'Connection error. ';
+                    if (xhr.status === 403) {
+                        errorMessage += 'Please log in to ERPNext first.';
+                    } else if (xhr.status === 404) {
+                        errorMessage += 'API endpoint not found. Make sure MCP Task is installed.';
+                    } else {
+                        errorMessage += 'Please check your connection and try again.';
+                    }
+                    
+                    addMessageToChat('system', `❌ ${errorMessage}`);
                 }
             });
+        }
+        
+        /**
+         * Format assistant response with better styling
+         */
+        function formatAssistantResponse(response) {
+            // Convert markdown-like formatting to HTML
+            let formatted = response
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')  // Bold
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')              // Italic
+                .replace(/`(.*?)`/g, '<code>$1</code>')            // Code
+                .replace(/\n/g, '<br>')                            // Line breaks
+                .replace(/• /g, '• ');                             // Bullet points
+            
+            return formatted;
+        }
+        
+        /**
+         * Add tool usage indicator
+         */
+        function addToolUsageIndicator(tools) {
+            const toolNames = Array.isArray(tools) ? tools.join(', ') : tools;
+            const indicator = `<div class="tool-usage-indicator">🔧 Used tools: ${toolNames}</div>`;
+            $('#mcp-chat-messages').append(indicator);
         }
 
         /**

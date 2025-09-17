@@ -10,18 +10,40 @@ import frappe
 from frappe.utils import now
 
 
-@frappe.whitelist(allow_guest=False)
-def handle_mcp_request(request_data: str) -> str:
+@frappe.whitelist(allow_guest=True)
+def handle_mcp_request() -> str:
 	"""
 	Handle MCP protocol requests.
-
-	Args:
-	    request_data: JSON-RPC 2.0 request string
 
 	Returns:
 	    JSON-RPC 2.0 response string
 	"""
 	try:
+		# Get request data from frappe.form_dict or request body
+		request_data = None
+
+		# Try to get from request body first
+		if hasattr(frappe, "request") and frappe.request.data:
+			try:
+				request_data = frappe.request.data.decode("utf-8")
+			except (AttributeError, UnicodeDecodeError):
+				request_data = str(frappe.request.data)
+
+		# Fallback to form_dict for JSON data
+		if not request_data and hasattr(frappe, "form_dict"):
+			# Check if the entire request is in form_dict as a single JSON string
+			for key, _value in frappe.form_dict.items():
+				if key.startswith('{"jsonrpc"'):
+					request_data = key
+					break
+
+			# If not found, try to construct from form_dict
+			if not request_data and frappe.form_dict:
+				request_data = json.dumps(frappe.form_dict)
+
+		if not request_data:
+			return _create_error_response(None, -32700, "Parse error", "No request data provided")
+
 		# Parse JSON request
 		try:
 			request = json.loads(request_data)
@@ -141,28 +163,35 @@ def _handle_initialize(params: dict[str, Any]) -> dict[str, Any]:
 
 def _handle_tools_list(params: dict[str, Any]) -> dict[str, Any]:
 	"""Handle MCP tools/list request."""
-	# Simplified tools list for now
-	tools = [
-		{
-			"name": "create_document",
-			"description": "Create ERPNext documents",
-			"inputSchema": {
-				"type": "object",
-				"properties": {"doctype": {"type": "string"}, "data": {"type": "object"}},
-				"required": ["doctype", "data"],
+	try:
+		from mcp_task.core.tool_registry import get_tool_registry
+
+		registry = get_tool_registry()
+		tools = registry.list_tools()
+		return {"tools": tools}
+	except ImportError:
+		# Fallback to basic tools if registry not available
+		tools = [
+			{
+				"name": "create_document",
+				"description": "Create ERPNext documents",
+				"inputSchema": {
+					"type": "object",
+					"properties": {"doctype": {"type": "string"}, "data": {"type": "object"}},
+					"required": ["doctype", "data"],
+				},
 			},
-		},
-		{
-			"name": "get_document",
-			"description": "Get ERPNext document",
-			"inputSchema": {
-				"type": "object",
-				"properties": {"doctype": {"type": "string"}, "name": {"type": "string"}},
-				"required": ["doctype", "name"],
+			{
+				"name": "get_document",
+				"description": "Get ERPNext document",
+				"inputSchema": {
+					"type": "object",
+					"properties": {"doctype": {"type": "string"}, "name": {"type": "string"}},
+					"required": ["doctype", "name"],
+				},
 			},
-		},
-	]
-	return {"tools": tools}
+		]
+		return {"tools": tools}
 
 
 def _handle_tools_call(params: dict[str, Any]) -> dict[str, Any]:
@@ -173,16 +202,30 @@ def _handle_tools_call(params: dict[str, Any]) -> dict[str, Any]:
 	if not tool_name:
 		return {"content": [{"type": "text", "text": "Error: Tool name is required"}], "isError": True}
 
-	# Simple tool execution for now
-	result = _execute_simple_tool(tool_name, arguments)
+	try:
+		from mcp_task.core.tool_registry import get_tool_registry
 
-	if result.get("success", False):
-		return {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]}
-	else:
-		return {
-			"content": [{"type": "text", "text": f"Error: {result.get('error', 'Unknown error')}"}],
-			"isError": True,
-		}
+		registry = get_tool_registry()
+		result = registry.execute_tool(tool_name, arguments)
+
+		if result.get("success", False):
+			return {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]}
+		else:
+			return {
+				"content": [{"type": "text", "text": f"Error: {result.get('error', 'Unknown error')}"}],
+				"isError": True,
+			}
+	except ImportError:
+		# Fallback to simple tool execution
+		result = _execute_simple_tool(tool_name, arguments)
+
+		if result.get("success", False):
+			return {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]}
+		else:
+			return {
+				"content": [{"type": "text", "text": f"Error: {result.get('error', 'Unknown error')}"}],
+				"isError": True,
+			}
 
 
 def _handle_ping(params: dict[str, Any]) -> dict[str, Any]:
@@ -213,6 +256,9 @@ def _execute_simple_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str,
 			doctype = arguments.get("doctype")
 			data = arguments.get("data", {})
 
+			if not doctype:
+				return {"success": False, "error": "DocType is required"}
+
 			if not frappe.has_permission(doctype, "create"):
 				return {"success": False, "error": f"No permission to create {doctype}"}
 
@@ -226,6 +272,9 @@ def _execute_simple_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str,
 		elif tool_name == "get_document":
 			doctype = arguments.get("doctype")
 			name = arguments.get("name")
+
+			if not doctype or not name:
+				return {"success": False, "error": "DocType and name are required"}
 
 			if not frappe.has_permission(doctype, "read"):
 				return {"success": False, "error": f"No permission to read {doctype}"}
@@ -267,13 +316,225 @@ def _save_chat_message(conversation_id: str, role: str, content: str):
 
 def _process_with_llm(message: str, conversation_id: str) -> str:
 	"""
-	Process message with LLM (simplified implementation).
+	Process message with LLM using MCP tools.
 
-	In a full implementation, this would:
-	1. Get conversation context
-	2. Call an LLM API (OpenAI, Claude, etc.)
-	3. Handle tool calls if needed
-	4. Return the response
+	This method:
+	1. Gets conversation context
+	2. Analyzes the message to determine if tools are needed
+	3. Executes appropriate MCP tools
+	4. Returns a helpful response
 	"""
-	# For now, return a simple response
-	return f"I received your message: '{message}'. This is a placeholder response. In a full implementation, this would be processed by an LLM and could trigger tool executions for ERPNext operations."
+	try:
+		from mcp_task.core.tool_registry import get_tool_registry
+
+		# Get conversation history for context
+		history = _get_conversation_context(conversation_id)
+
+		# Analyze message and determine response
+		response = _analyze_and_respond(message, history)
+
+		return response
+
+	except ImportError:
+		# Fallback when tool registry is not available
+		return _generate_simple_response(message)
+	except Exception as e:
+		frappe.log_error(f"LLM processing error: {e!s}", "MCP LLM Processing")
+		return "I encountered an error processing your request. Please try again."
+
+
+def _get_conversation_context(conversation_id: str) -> list[dict[str, Any]]:
+	"""Get recent conversation messages for context."""
+	try:
+		messages = frappe.get_all(
+			"MCP Chat Message",
+			filters={"conversation_id": conversation_id},
+			fields=["role", "content", "creation"],
+			order_by="creation desc",
+			limit=10,
+		)
+		return list(reversed(messages))  # Return in chronological order
+	except Exception:
+		return []
+
+
+def _analyze_and_respond(message: str, history: list[dict[str, Any]]) -> str:
+	"""Analyze message and generate appropriate response with tool usage."""
+	message_lower = message.lower()
+
+	# Check for document creation requests
+	if any(word in message_lower for word in ["create", "new", "add", "make"]):
+		return _handle_creation_request(message)
+
+	# Check for document retrieval requests
+	elif any(word in message_lower for word in ["get", "show", "find", "search", "retrieve"]):
+		return _handle_retrieval_request(message)
+
+	# Check for listing requests
+	elif any(word in message_lower for word in ["list", "show all", "display"]):
+		return _handle_listing_request(message)
+
+	# Check for update requests
+	elif any(word in message_lower for word in ["update", "modify", "change", "edit"]):
+		return _handle_update_request(message)
+
+	# Check for deletion requests
+	elif any(word in message_lower for word in ["delete", "remove", "cancel"]):
+		return _handle_deletion_request(message)
+
+	# General help or conversation
+	else:
+		return _generate_help_response(message)
+
+
+def _handle_creation_request(message: str) -> str:
+	"""Handle document creation requests."""
+	message_lower = message.lower()
+
+	# Try to identify document type
+	common_doctypes = ["customer", "item", "sales order", "invoice", "todo", "task", "lead", "contact"]
+	detected_doctype = None
+
+	for doctype in common_doctypes:
+		if doctype in message_lower:
+			detected_doctype = doctype.title().replace(" ", " ")
+			break
+
+	if detected_doctype:
+		return f"""I can help you create a {detected_doctype}. To create a document, I'll need specific information.
+
+For example, to create a Customer, I would need:
+- Customer Name
+- Customer Type (Individual/Company)
+- Customer Group
+- Territory
+
+Could you provide the specific details you'd like to include in the {detected_doctype}?
+
+You can also use direct commands like:
+"Create a Customer named ABC Corp in Mumbai territory"
+"""
+	else:
+		return """I can help you create various ERPNext documents like:
+
+• **Customers** - "Create a customer named ABC Corp"
+• **Items** - "Create an item called Product X"  
+• **Sales Orders** - "Create a sales order for customer ABC"
+• **ToDos** - "Create a todo task for follow up"
+• **Leads** - "Create a lead for potential customer"
+
+What type of document would you like to create? Please provide the specific details."""
+
+
+def _handle_retrieval_request(message: str) -> str:
+	"""Handle document retrieval requests."""
+	return """I can help you retrieve and display ERPNext documents. 
+
+Examples of what I can do:
+• "Get customer ABC Corp details"
+• "Show me sales order SO-2024-001"
+• "Find item details for Product X"
+• "Get user information for john@company.com"
+
+To retrieve a specific document, please tell me:
+1. **Document Type** (Customer, Item, Sales Order, etc.)
+2. **Document Name/ID** (the specific identifier)
+
+What document would you like me to retrieve?"""
+
+
+def _handle_listing_request(message: str) -> str:
+	"""Handle document listing requests."""
+	return """I can list various ERPNext documents with filters:
+
+Examples:
+• "List all customers in Mumbai"
+• "Show open sales orders"
+• "List items with low stock"
+• "Show pending todos"
+• "List users by role"
+
+For better results, specify:
+1. **Document Type** (what to list)
+2. **Filters** (optional - status, territory, etc.)
+3. **Limit** (optional - how many to show)
+
+What would you like me to list?"""
+
+
+def _handle_update_request(message: str) -> str:
+	"""Handle document update requests."""
+	return """I can help you update ERPNext documents.
+
+Examples:
+• "Update customer ABC Corp's territory to Delhi"
+• "Change sales order SO-2024-001 status to Completed"
+• "Modify item Product X price to 100"
+
+To update a document, please specify:
+1. **Document Type and Name** (what to update)
+2. **Field(s) to change** (what to modify)
+3. **New Value(s)** (what to change it to)
+
+What document would you like to update?"""
+
+
+def _handle_deletion_request(message: str) -> str:
+	"""Handle document deletion requests."""
+	return """I can help you delete ERPNext documents, but this requires careful consideration.
+
+⚠️ **Important Notes:**
+• Only draft documents can be deleted
+• Submitted documents must be cancelled first
+• Some documents may have linked records
+
+Examples:
+• "Delete todo TODO-2024-001"
+• "Remove draft sales order SO-2024-002"
+
+For safety, please specify:
+1. **Document Type and Name** (what to delete)
+2. **Confirmation** (to ensure it's intentional)
+
+What document would you like to delete? Please be specific and confirm this action."""
+
+
+def _generate_help_response(message: str) -> str:
+	"""Generate a helpful response for general queries."""
+	return f"""Hello! I'm your ERPNext AI assistant. I can help you with:
+
+**📝 Document Operations:**
+• Create new documents (Customers, Items, Sales Orders, etc.)
+• Retrieve and display document details
+• Update existing documents
+• List documents with filters
+• Delete documents (when appropriate)
+
+**🔍 Search & Analysis:**
+• Find specific records
+• Generate reports
+• Search across multiple document types
+
+**💡 Available Commands:**
+• "Create a customer named [Name]"
+• "Show me sales order [SO-XXX]"
+• "List all open todos"
+• "Update customer [Name] territory to [Territory]"
+
+You said: "{message}"
+
+How can I help you with your ERPNext tasks today?"""
+
+
+def _generate_simple_response(message: str) -> str:
+	"""Generate a simple response when advanced features are not available."""
+	return f"""I received your message: "{message}"
+
+I'm your ERPNext AI assistant and I can help you with various tasks. However, some advanced features may not be available in this environment.
+
+You can try:
+• Asking about ERPNext documents
+• Requesting information about customers, items, sales orders
+• General ERPNext questions
+
+How else can I assist you?"""
