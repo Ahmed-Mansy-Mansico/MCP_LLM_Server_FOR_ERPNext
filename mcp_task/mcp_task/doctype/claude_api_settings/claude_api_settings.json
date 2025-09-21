@@ -1,0 +1,144 @@
+{
+	"actions": [],
+	"allow_rename": 1,
+	"autoname": "field:setting_name",
+	"creation": "2025-01-21 10:00:00.000000",
+	"doctype": "DocType",
+	"engine": "InnoDB",
+	"field_order": [
+		"setting_name",
+		"api_key",
+		"model",
+		"max_tokens",
+		"temperature",
+		"enabled",
+		"column_break_6",
+		"api_base_url",
+		"timeout",
+		"retry_attempts",
+		"rate_limit_per_minute"
+	],
+	"fields": [
+		{
+			"fieldname": "setting_name",
+			"fieldtype": "Data",
+			"label": "Setting Name",
+			"reqd": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "api_key",
+			"fieldtype": "Password",
+			"label": "API Key",
+			"reqd": 1,
+			"description": "Claude API Key from Anthropic"
+		},
+		{
+			"fieldname": "model",
+			"fieldtype": "Select",
+			"label": "Model",
+			"options": "claude-3-5-sonnet-20241022\nclaude-3-5-haiku-20241022\nclaude-3-opus-20240229\nclaude-3-sonnet-20240229\nclaude-3-haiku-20240307",
+			"default": "claude-3-5-sonnet-20241022",
+			"reqd": 1
+		},
+		{
+			"fieldname": "max_tokens",
+			"fieldtype": "Int",
+			"label": "Max Tokens",
+			"default": 4096,
+			"description": "Maximum tokens for response"
+		},
+		{
+			"fieldname": "temperature",
+			"fieldtype": "Float",
+			"label": "Temperature",
+			"default": 0.1,
+			"precision": 2,
+			"description": "Response randomness (0.0-1.0)"
+		},
+		{
+			"fieldname": "enabled",
+			"fieldtype": "Check",
+			"label": "Enabled",
+			"default": 1
+		},
+		{
+			"fieldname": "column_break_6",
+			"fieldtype": "Column Break"
+		},
+		{
+			"fieldname": "api_base_url",
+			"fieldtype": "Data",
+			"label": "API Base URL",
+			"default": "https://api.anthropic.com",
+			"description": "Base URL for Claude API"
+		},
+		{
+			"fieldname": "timeout",
+			"fieldtype": "Int",
+			"label": "Timeout (seconds)",
+			"default": 30,
+			"description": "Request timeout in seconds"
+		},
+		{
+			"fieldname": "retry_attempts",
+			"fieldtype": "Int",
+			"label": "Retry Attempts",
+			"default": 3,
+			"description": "Number of retry attempts on failure"
+		},
+		{
+			"fieldname": "rate_limit_per_minute",
+			"fieldtype": "Int",
+			"label": "Rate Limit (per minute)",
+			"default": 60,
+			"description": "Maximum requests per minute"
+		}
+	],
+	"has_web_view": 0,
+	"hide_toolbar": 0,
+	"idx": 0,
+	"in_create": 0,
+	"is_submittable": 0,
+	"issingle": 0,
+	"istable": 0,
+	"modified": "2025-01-21 10:00:00.000000",
+	"modified_by": "Administrator",
+	"module": "Mcp Task",
+	"name": "Claude API Settings",
+	"naming_rule": "By fieldname",
+	"owner": "Administrator",
+	"permissions": [
+		{
+			"create": 1,
+			"delete": 1,
+			"email": 1,
+			"export": 1,
+			"print": 1,
+			"read": 1,
+			"report": 1,
+			"role": "System Manager",
+			"share": 1,
+			"write": 1
+		},
+		{
+			"create": 0,
+			"delete": 0,
+			"email": 1,
+			"export": 1,
+			"print": 1,
+			"read": 1,
+			"report": 1,
+			"role": "MCP Administrator",
+			"share": 1,
+			"write": 1
+		}
+	],
+	"quick_entry": 1,
+	"restrict_to_domain": "",
+	"show_name_in_global_search": 1,
+	"sort_field": "modified",
+	"sort_order": "DESC",
+	"states": [],
+	"track_changes": 1
+}

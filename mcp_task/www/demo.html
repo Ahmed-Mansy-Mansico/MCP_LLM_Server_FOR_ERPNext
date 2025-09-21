@@ -143,6 +143,7 @@
         // Initialize chat when page loads
         $(document).ready(function() {
             initializeMCPChat();
+            checkClaudeStatus();
         });
 
         /**
@@ -169,6 +170,10 @@
                     <div class="mcp-chat-messages" id="mcp-chat-messages">
                         <div class="mcp-welcome-message">
                             <h6>🤖 Welcome to MCP Task AI Assistant!</h6>
+                            <div id="claude-status-indicator" class="claude-status-loading">
+                                <div class="spinner-border spinner-border-sm" role="status" style="margin-right: 8px;"></div>
+                                Checking Claude API configuration...
+                            </div>
                             <p>I can help you with ERPNext operations using MCP (Model Context Protocol) tools:</p>
                             
                             <div class="example-commands">
@@ -352,6 +357,60 @@
                     
                     .capabilities li {
                         margin: 4px 0;
+                        font-size: 0.9em;
+                    }
+                    
+                    .claude-status-loading {
+                        background: #fff3cd;
+                        color: #856404;
+                        padding: 8px 12px;
+                        border-radius: 6px;
+                        margin: 8px 0;
+                        border: 1px solid #ffeaa7;
+                        font-size: 0.9em;
+                        display: flex;
+                        align-items: center;
+                    }
+                    
+                    .claude-status-configured {
+                        background: #d4edda;
+                        color: #155724;
+                        padding: 8px 12px;
+                        border-radius: 6px;
+                        margin: 8px 0;
+                        border: 1px solid #c3e6cb;
+                        font-size: 0.9em;
+                    }
+                    
+                    .claude-status-error {
+                        background: #f8d7da;
+                        color: #721c24;
+                        padding: 8px 12px;
+                        border-radius: 6px;
+                        margin: 8px 0;
+                        border: 1px solid #f5c6cb;
+                        font-size: 0.9em;
+                    }
+                    
+                    .claude-status-error .setup-link {
+                        color: #721c24;
+                        text-decoration: underline;
+                        font-weight: 600;
+                        cursor: pointer;
+                    }
+                    
+                    .setup-instructions {
+                        background: #e7f3ff;
+                        padding: 16px;
+                        border-radius: 8px;
+                        border-left: 4px solid #007bff;
+                    }
+                    
+                    .setup-step {
+                        margin: 8px 0;
+                        padding: 6px;
+                        background: rgba(255, 255, 255, 0.6);
+                        border-radius: 4px;
                         font-size: 0.9em;
                     }
                     
@@ -612,6 +671,135 @@
             window.mcpChat.isLoading = false;
             $('#mcp-chat-send').prop('disabled', false);
             $('#mcp-loading-message').remove();
+        }
+        
+        /**
+         * Check AI API configuration status
+         */
+        function checkClaudeStatus() {
+            frappe.call({
+                method: 'mcp_task.api.get_ai_settings_status',
+                callback: function(response) {
+                    updateClaudeStatusIndicator(response.message || {});
+                },
+                error: function() {
+                    updateClaudeStatusIndicator({
+                        configured: false,
+                        error: true,
+                        message: "Could not check AI API status"
+                    });
+                }
+            });
+        }
+        
+        /**
+         * Update AI status indicator in the UI
+         */
+        function updateClaudeStatusIndicator(status) {
+            const indicator = $('#claude-status-indicator');
+            
+            if (status.configured) {
+                const provider = status.provider || 'AI';
+                const model = status.model || 'Unknown model';
+                indicator.removeClass('claude-status-loading claude-status-error')
+                        .addClass('claude-status-configured')
+                        .html(`✅ ${provider} configured (${model})`);
+            } else {
+                let message = '❌ AI API not configured';
+                let actionHTML = '';
+                
+                if (status.needs_setup) {
+                    message = '⚠️ AI API settings required';
+                    actionHTML = '<br><span class="setup-link" onclick="showSetupInstructions()">Click here for setup instructions</span>';
+                } else if (status.needs_api_key) {
+                    const provider = status.provider || 'AI API';
+                    message = `🔑 ${provider} key required`;
+                    actionHTML = '<br><span class="setup-link" onclick="showSetupInstructions()">Configure API key</span>';
+                } else if (status.error) {
+                    message = '❌ Configuration error';
+                    actionHTML = '<br><span class="setup-link" onclick="showSetupInstructions()">Check setup guide</span>';
+                }
+                
+                indicator.removeClass('claude-status-loading claude-status-configured')
+                        .addClass('claude-status-error')
+                        .html(message + actionHTML);
+            }
+        }
+        
+        /**
+         * Show setup instructions
+         */
+        function showSetupInstructions() {
+            const instructionsHTML = `
+                <div class="setup-instructions">
+                    <h6>🔧 Claude API Setup Instructions</h6>
+                    
+                    <div class="setup-step">
+                        <strong>🆓 FREE Option (Recommended):</strong> Get Groq API key from 
+                        <a href="https://console.groq.com/" target="_blank">Groq Console</a> - 14,400 requests/day FREE!
+                    </div>
+                    
+                    <div class="setup-step">
+                        <strong>💰 Paid Option:</strong> Get Claude API key from 
+                        <a href="https://console.anthropic.com/" target="_blank">Anthropic Console</a>
+                    </div>
+                    
+                    <div class="setup-step">
+                        <strong>Step 2:</strong> In ERPNext, go to:
+                        <br>Desk → Search "AI API Settings" → Create new or open existing record
+                    </div>
+                    
+                    <div class="setup-step">
+                        <strong>Step 3:</strong> Choose provider, enter API key, and enable the settings
+                    </div>
+                    
+                    <div class="setup-step">
+                        <strong>Step 4:</strong> Refresh this page to test the connection
+                    </div>
+                    
+                    <button class="btn btn-sm btn-primary mt-2" onclick="checkClaudeStatus()">
+                        🔄 Recheck Status
+                    </button>
+                    
+                    <button class="btn btn-sm btn-success mt-2" onclick="testClaudeConnection()">
+                        🧪 Test Connection
+                    </button>
+                </div>
+            `;
+            
+            // Replace welcome message with instructions
+            $('.mcp-welcome-message').html(instructionsHTML);
+        }
+        
+        /**
+         * Test Claude API connection
+         */
+        function testClaudeConnection() {
+            const testButton = $('button:contains("Test Connection")');
+            const originalText = testButton.text();
+            
+            testButton.prop('disabled', true).html('🔄 Testing...');
+            
+            frappe.call({
+                method: 'mcp_task.api.test_claude_connection',
+                callback: function(response) {
+                    testButton.prop('disabled', false).text(originalText);
+                    
+                    if (response.message && response.message.success) {
+                        addMessageToChat('system', `✅ Claude API connection successful! 
+                                         <br>Model: ${response.message.model}
+                                         <br>Response: "${response.message.response}"`);
+                        checkClaudeStatus(); // Refresh status
+                    } else {
+                        const error = response.message ? response.message.error : 'Unknown error';
+                        addMessageToChat('system', `❌ Connection test failed: ${error}`);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    testButton.prop('disabled', false).text(originalText);
+                    addMessageToChat('system', `❌ Connection test error: ${error}`);
+                }
+            });
         }
     </script>
 </body>

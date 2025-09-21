@@ -46,7 +46,7 @@ web_include_js = "/assets/mcp_task/js/mcp_task.js"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {"AI API Settings": "public/js/ai_api_settings.js"}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -86,7 +86,7 @@ web_include_js = "/assets/mcp_task/js/mcp_task.js"
 # ------------
 
 # before_install = "mcp_task.install.before_install"
-# after_install = "mcp_task.install.after_install"
+after_install = "mcp_task.install.after_install"
 
 # Uninstallation
 # ------------
